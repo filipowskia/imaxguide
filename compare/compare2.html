@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IMAX Screen Size Comparator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f9;
+            color: #333;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 { text-align: center; margin-bottom: 5px; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 25px; }
+
+        .screen-inputs {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .input-group {
+            flex: 1;
+            background: #3b82f6;
+            padding: 15px;
+            border-radius: 6px;
+        }
+                .input-group2 {
+            flex: 1;
+            background: #10b981;
+            padding: 15px;
+            border-radius: 6px;
+        }
+        .input-group h3 { margin-top: 0; }
+                .input-group2 h3 { margin-top: 0; }
+
+        label {
+            display: block;
+            margin: 10px 0 3px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        select, input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            background: white;
+        }
+        .dimensions-row {
+            display: flex;
+            gap: 10px;
+        }
+        .dimensions-row div { flex: 1; }
+        
+        button.action-btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button.action-btn:hover { background-color: #0056b3; }
+        
+        .canvas-container {
+            margin-top: 25px;
+            display: flex;
+            justify-content: center;
+        }
+        canvas {
+            border: 1px solid #ccc;
+            background-color: #fff;
+            max-width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>IMAX Screen Size Comparator</h1>
+    
+    <div class="screen-inputs">
+        <div class="input-group" id="group1">
+            <h3>Screen 1 Selection</h3>
+            <label>Continent:</label>
+            <select id="continent1" onchange="updateCountries(1)"><option value="">-- Select Continent --</option></select>
+            
+            <label>Country:</label>
+            <select id="country1" onchange="updateScreens(1)"><option value="">-- Select Country --</option></select>
+            
+            <label>Screen Name:</label>
+            <select id="screenSelect1" onchange="loadDimensions(1)"><option value="">-- Select Screen --</option></select>
+            
+            <div class="dimensions-row">
+			  <div>
+                    <label for="h1">Height (m):</label>
+                    <input type="number" id="h1" step="0.01" min="0.1" value="11.00">
+                </div>
+                <div>
+                    <label for="w1">Width (m):</label>
+                    <input type="number" id="w1" step="0.01" min="0.1" value="20.00">
+                </div>
+              
+            </div>
+        </div>
+        
+        <div class="input-group2" id="group2">
+            <h3>Screen 2 Selection</h3>
+            <label>Continent:</label>
+            <select id="continent2" onchange="updateCountries(2)"><option value="">-- Select Continent --</option></select>
+            
+            <label>Country:</label>
+            <select id="country2" onchange="updateScreens(2)"><option value="">-- Select Country --</option></select>
+            
+            <label>Screen Name:</label>
+            <select id="screenSelect2" onchange="loadDimensions(2)"><option value="">-- Select Screen --</option></select>
+            
+            <div class="dimensions-row">
+			 <div>
+                    <label for="h2">Height (m):</label>
+                    <input type="number" id="h2" step="0.01" min="0.1" value="8.50">
+                </div>
+                <div>
+                    <label for="w2">Width (m):</label>
+                    <input type="number" id="w2" step="0.01" min="0.1" value="15.00">
+                </div>
+               
+            </div>
+        </div>
+    </div>
+    
+    <button class="action-btn" onclick="compareScreens()">Compare Screens</button>
+    
+    <div class="canvas-container">
+        <canvas id="comparisonCanvas" width="700" height="450"></canvas>
+    </div>
+</div>
+<script src="/js/theatre-database.js"></script>
+<script>
+/**
+ * CONFIGURATION: Map out your /data folder structure here.
+ * The keys represent continents, and the arrays contain the country filename bases.
+ * Example: "europe" + "belgium" translates to a fetch from "/data/europe/belgium.csv"
+ */
+// Global parsed database runtime object
+let dataset = {};
+
+// On window initialization, dynamic parsing boots up seamlessly
+window.onload = async function() {
+    await loadAllServerCSVData();
+    compareScreens(); // Initial rendering using placeholder inputs
+};
+
+async function loadAllServerCSVData() {
+    // 1. Check if the configuration array is available globally
+    if (!window.CSV_FILES || !Array.isArray(window.CSV_FILES)) {
+        console.error("Initialization failed: window.CSV_FILES array is not defined.");
+        return;
+    }
+
+    // 2. Loop through every configuration block in your array
+    for (const item of window.CSV_FILES) {
+        // Normalize names to uppercase to match your original dropdown mapping logic
+        const continent = item.region.toUpperCase();
+        const country = item.country.toUpperCase();
+        
+        // Initialize dynamic object leaf properties if they don't exist yet
+        if (!dataset[continent]) {
+            dataset[continent] = {};
+        }
+        if (!dataset[continent][country]) {
+            dataset[continent][country] = [];
+        }
+        
+        // Build the accurate resource path from the asset file configuration layout
+        const targetUrl = `/data/${item.filename}`;
+        
+        try {
+            const response = await fetch(targetUrl);
+            if (!response.ok) {
+                console.warn(`Could not find or fetch data file: ${targetUrl}`);
+                continue;
+            }
+            const csvText = await response.text();
+            parseCSV(csvText, continent, country);
+        } catch (error) {
+            console.error(`Error requesting server asset line items from: ${targetUrl}`, error);
+        }
+    }
+    
+    // Seed initial structural dropdown menus dynamically
+    populateContinents(1);
+    populateContinents(2);
+}
+
+function parseCSV(text, continent, country) {
+    const lines = text.split(/\r?\n/);
+    if (lines.length < 2) return;
+    
+    const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+    const cityIdx = headers.indexOf('city');
+    const stateIdx = headers.indexOf('state');
+    const locIdx = headers.indexOf('location name');
+    const widthIdx = headers.indexOf('width');
+    const heightIdx = headers.indexOf('height');
+    
+    if (locIdx === -1 || widthIdx === -1 || heightIdx === -1) return;
+    
+    for (let i = 1; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        
+        // Regex pattern splits on commas while cleanly respecting quotes enclosing names
+        const row = lines[i].split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(r => r.replace(/^"|"$/g, '').trim());
+        if (!row[locIdx] || !row[widthIdx] || !row[heightIdx]) continue;
+        
+        const rawWidth = parseFloat(row[widthIdx].replace(/[^\d.]/g, ''));
+        const rawHeight = parseFloat(row[heightIdx].replace(/[^\d.]/g, ''));
+        
+        // CRITICAL UPDATE: Checks for NaN, null/undefined, or zero values
+        if (isNaN(rawWidth) || isNaN(rawHeight) || rawWidth === 0 || rawHeight === 0) continue;
+        
+        const cityPrefix = cityIdx !== -1 && row[cityIdx] ? row[cityIdx] + " - " : "";
+        const statePrefix = stateIdx !== -1 && row[stateIdx] ? row[stateIdx] + " - " : "";
+
+        const screenName = cityPrefix + statePrefix + row[locIdx];
+        
+        // Ensure the nested structure exists before pushing to prevent crashes
+        if (!dataset[continent]) dataset[continent] = {};
+        if (!dataset[continent][country]) dataset[continent][country] = [];
+
+        dataset[continent][country].push({
+            name: screenName,
+            width: rawWidth,
+            height: rawHeight
+        });
+    }
+}
+
+function populateContinents(screenNum) {
+    const select = document.getElementById(`continent${screenNum}`);
+    select.innerHTML = '<option value="">-- Select Continent --</option>';
+    
+    Object.keys(dataset).sort().forEach(cont => {
+        if (Object.keys(dataset[cont]).length > 0) {
+            select.options[select.options.length] = new Option(cont, cont);
+        }
+    });
+}
+
+function updateCountries(screenNum) {
+    const cont = document.getElementById(`continent${screenNum}`).value;
+    const countrySelect = document.getElementById(`country${screenNum}`);
+    const screenSelect = document.getElementById(`screenSelect${screenNum}`);
+    
+    countrySelect.innerHTML = '<option value="">-- Select Country --</option>';
+    screenSelect.innerHTML = '<option value="">-- Select Screen --</option>';
+    
+    if (!cont || !dataset[cont]) return;
+    
+    Object.keys(dataset[cont]).sort().forEach(country => {
+        countrySelect.options[countrySelect.options.length] = new Option(country, country);
+    });
+}
+
+function updateScreens(screenNum) {
+    const cont = document.getElementById(`continent${screenNum}`).value;
+    const country = document.getElementById(`country${screenNum}`).value;
+    const screenSelect = document.getElementById(`screenSelect${screenNum}`);
+    
+    screenSelect.innerHTML = '<option value="">-- Select Screen --</option>';
+    
+    if (!cont || !country || !dataset[cont][country]) return;
+    
+    dataset[cont][country].sort((a, b) => a.name.localeCompare(b.name)).forEach((screen, index) => {
+        screenSelect.options[screenSelect.options.length] = new Option(screen.name, index);
+    });
+}
+
+function loadDimensions(screenNum) {
+    const cont = document.getElementById(`continent${screenNum}`).value;
+    const country = document.getElementById(`country${screenNum}`).value;
+    const idx = document.getElementById(`screenSelect${screenNum}`).value;
+    
+    if (cont && country && idx !== "") {
+        const screenData = dataset[cont][country][idx];
+        document.getElementById(`w${screenNum}`).value = screenData.width.toFixed(2);
+        document.getElementById(`h${screenNum}`).value = screenData.height.toFixed(2);
+    }
+}
+
+function compareScreens() {
+    const canvas = document.getElementById('comparisonCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    const w1 = parseFloat(document.getElementById('w1').value);
+    const h1 = parseFloat(document.getElementById('h1').value);
+    const w2 = parseFloat(document.getElementById('w2').value);
+    const h2 = parseFloat(document.getElementById('h2').value);
+    
+    if (isNaN(w1) || isNaN(h1) || isNaN(w2) || isNaN(h2) || w1<=0 || h1<=0 || w2<=0 || h2<=0) {
+        return;
+    }
+    
+    const sSelect1 = document.getElementById('screenSelect1');
+    const name1 = sSelect1.selectedIndex > 0 ? sSelect1.options[sSelect1.selectedIndex].text : "Screen 1";
+    
+    const sSelect2 = document.getElementById('screenSelect2');
+    const name2 = sSelect2.selectedIndex > 0 ? sSelect2.options[sSelect2.selectedIndex].text : "Screen 2";
+    
+    const area1 = w1 * h1;
+    const area2 = w2 * h2;
+    
+    // Define the screens with their fixed colors first
+    const screen1 = { name: name1, w: w1, h: h1, r: h1 > 0 ? w1 / h1 : 0, color: "#3b82f6" }; // W1 is always Blue
+    const screen2 = { name: name2, w: w2, h: h2, r: h2 > 0 ? w2 / h2 : 0, color: "#10b981" }; // W2 is always Green
+
+    let big, small;
+    
+    // Determine sizing logic independently of color assignment
+    if (area1 >= area2) {
+        big = screen1;
+        small = screen2;
+    } else {
+        big = screen2;
+        small = screen1;
+    }
+    
+    const padding = 40;
+    const scale = Math.min((canvas.width - padding*2)/big.w, (canvas.height - padding*2)/big.h);
+    
+    const bigPW = big.w * scale, bigPH = big.h * scale;
+    const smallPW = small.w * scale, smallPH = small.h * scale;
+    
+    const baseLeft = (canvas.width - bigPW) / 2;
+    const baseBottom = canvas.height - ((canvas.height - bigPH) / 2);
+    
+    // Draw Big
+    ctx.fillStyle = big.color; ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
+    ctx.fillRect(baseLeft, baseBottom - bigPH, bigPW, bigPH);
+    ctx.strokeRect(baseLeft, baseBottom - bigPH, bigPW, bigPH);
+    
+    // Draw Small
+    ctx.fillStyle = small.color ;
+    ctx.fillRect(baseLeft, baseBottom - smallPH, smallPW, smallPH);
+    ctx.strokeRect(baseLeft, baseBottom - smallPH, smallPW, smallPH);
+    
+    // Render text overlay labels
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 10px Arial";
+    ctx.shadowBlur = 0; ctx.shadowColor = "rgba(0,0,0,0.8)";
+    
+    ctx.fillText(`${small.name} (H: ${small.h.toFixed(2)}m × W: ${small.w.toFixed(2)}m) Ratio: ${small.r.toFixed(2)}:1`, baseLeft + 15, baseBottom - 20);
+    
+    let bigTextY = (baseBottom - bigPH) + 25;
+    if (smallPH > bigPH - 40 && smallPW > bigPW - 150) {
+         bigTextY = (baseBottom - bigPH) - 16;
+         ctx.fillStyle = "#000000"; ctx.shadowBlur = 0;
+    }
+    ctx.fillText(`${big.name} (H: ${big.h.toFixed(2)}m × W: ${big.w.toFixed(2)}m) Ratio: ${big.r.toFixed(2)}:1`, baseLeft + 15, bigTextY);
+}
+</script>
+</body>
+</html>
