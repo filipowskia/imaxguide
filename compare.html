@@ -138,8 +138,8 @@ async function loadAllServerCSVData() {
         } catch (e) { console.warn(e); }
     }
     populateContinents(1); populateContinents(2);
-    setDefaultScreen(1, 'BRUSSELS', 'BELGIUM');
-    setDefaultScreen(2, 'LEONBERG', 'GERMANY');
+    setDefaultScreen(1, 'BRUSSELS - KINEPOLIS BRUSSELS', 'BELGIUM');
+    setDefaultScreen(2, 'GLASGOW - CINEWORLD SILVERBURN', 'UNITED KINGDOM');
 }
 
 function parseCSV(text, continent, country) {
@@ -193,13 +193,13 @@ function updateScreens(screenNum) {
     dataset[cont][country].sort((a,b)=>a.name.localeCompare(b.name)).forEach((screen, index)=> screenSelect.options[screenSelect.options.length] = new Option(screen.name, index));
 }
 
-function setDefaultScreen(screenNum, city, country) {
+function setDefaultScreen(screenNum, screenPrefix, country) {
     const continentSelect = document.getElementById(`continent${screenNum}`);
     const countrySelect = document.getElementById(`country${screenNum}`);
     const screenSelect = document.getElementById(`screenSelect${screenNum}`);
     const continent = 'EUROPE';
     const screenData = dataset[continent] && dataset[continent][country]
-        ? dataset[continent][country].find(screen => screen.name.toUpperCase().startsWith(`${city} -`))
+        ? dataset[continent][country].find(screen => screen.name.toUpperCase().startsWith(screenPrefix))
         : null;
 
     if (!screenData) return;
