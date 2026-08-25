@@ -48,7 +48,7 @@
                     <select id="country1" onchange="updateScreens(1)"><option value="">-- Select Country --</option></select>
 
                     <label>Screen Name:</label>
-                    <select id="screenSelect1" onchange="loadDimensions(1)"><option value="">-- Select Screen --</option></select>
+                    <select id="screenSelect1" onchange="loadDimensions(1); compareScreens()"><option value="">-- Select Screen --</option></select>
 
                     <div class="dimensions-row" style="margin-top:10px;">
                         <div>
@@ -71,7 +71,7 @@
                     <select id="country2" onchange="updateScreens(2)"><option value="">-- Select Country --</option></select>
 
                     <label>Screen Name:</label>
-                    <select id="screenSelect2" onchange="loadDimensions(2)"><option value="">-- Select Screen --</option></select>
+                    <select id="screenSelect2" onchange="loadDimensions(2); compareScreens()"><option value="">-- Select Screen --</option></select>
 
                     <div class="dimensions-row" style="margin-top:10px;">
                         <div>
@@ -87,7 +87,6 @@
                 </div>
 
                 <div class="action-controls" style="margin-top:14px">
-                    <button class="btn" onclick="compareScreens()">Compare Screens</button>
                     <button class="btn btn-secondary" type="button" onclick="swapScreens()" title="Swap Screen 1 and Screen 2">⇄ Swap screens</button>
                 </div>
             </section>
@@ -149,6 +148,8 @@ function parseCSV(text, continent, country) {
     const cityIdx = headers.indexOf('city');
     const stateIdx = headers.indexOf('state');
     const locIdx = headers.indexOf('location name');
+    const projectorIdx = headers.indexOf('digital projector');
+    const filmProjectorIdx = headers.indexOf('film projector');
     const widthIdx = headers.indexOf('width');
     const heightIdx = headers.indexOf('height');
     if (locIdx === -1 || widthIdx === -1 || heightIdx === -1) return;
@@ -161,7 +162,9 @@ function parseCSV(text, continent, country) {
         const cityPrefix = cityIdx !== -1 && row[cityIdx] ? row[cityIdx] + " - " : "";
         const statePrefix = stateIdx !== -1 && row[stateIdx] ? row[stateIdx] + " - " : "";
         const screenName = cityPrefix + statePrefix + row[locIdx];
-        dataset[continent][country].push({ name: screenName, width: rawWidth, height: rawHeight });
+        const projector = projectorIdx !== -1 && row[projectorIdx] ? row[projectorIdx] : 'Unknown projector';
+        const filmProjector = filmProjectorIdx !== -1 && row[filmProjectorIdx] ? row[filmProjectorIdx] : '';
+        dataset[continent][country].push({ name: screenName, width: rawWidth, height: rawHeight, projector, filmProjector });
     }
 }
 
@@ -258,6 +261,34 @@ function swapScreens() {
     compareScreens();
 }
 
+function getSelectedProjector(screenNum) {
+    const continent = document.getElementById(`continent${screenNum}`).value;
+    const country = document.getElementById(`country${screenNum}`).value;
+    const screenSelect = document.getElementById(`screenSelect${screenNum}`);
+    const selectedIndex = screenSelect.value;
+    if (continent && country && selectedIndex !== '' && dataset[continent] && dataset[continent][country]) {
+        return dataset[continent][country][selectedIndex].projector || 'Unknown projector';
+    }
+    return 'Manual dimensions';
+}
+
+function getSelectedFilmProjector(screenNum) {
+    const continent = document.getElementById(`continent${screenNum}`).value;
+    const country = document.getElementById(`country${screenNum}`).value;
+    const screenSelect = document.getElementById(`screenSelect${screenNum}`);
+    const selectedIndex = screenSelect.value;
+    if (continent && country && selectedIndex !== '' && dataset[continent] && dataset[continent][country]) {
+        return dataset[continent][country][selectedIndex].filmProjector || '';
+    }
+    return '';
+}
+
+function getProjectorLabel(screen) {
+    return /70\s*mm/i.test(screen.filmProjector || '')
+        ? `${screen.projector} + 70mm`
+        : screen.projector;
+}
+
 function compareScreens() {
     const canvas = document.getElementById('comparisonCanvas');
     if (!canvas) return;
@@ -271,9 +302,13 @@ function compareScreens() {
     const name1 = sSelect1 && sSelect1.selectedIndex>0 ? sSelect1.options[sSelect1.selectedIndex].text : 'Screen 1';
     const sSelect2 = document.getElementById('screenSelect2');
     const name2 = sSelect2 && sSelect2.selectedIndex>0 ? sSelect2.options[sSelect2.selectedIndex].text : 'Screen 2';
+    const projector1 = getSelectedProjector(1);
+    const projector2 = getSelectedProjector(2);
+    const filmProjector1 = getSelectedFilmProjector(1);
+    const filmProjector2 = getSelectedFilmProjector(2);
     const area1 = w1*h1, area2 = w2*h2;
-    const screen1 = { name: name1, w: w1, h: h1, r: h1>0? w1/h1:0, color: '#3b82f6' };
-    const screen2 = { name: name2, w: w2, h: h2, r: h2>0? w2/h2:0, color: '#10b981' };
+    const screen1 = { name: name1, w: w1, h: h1, r: h1>0? w1/h1:0, color: '#3b82f6', projector: projector1, filmProjector: filmProjector1 };
+    const screen2 = { name: name2, w: w2, h: h2, r: h2>0? w2/h2:0, color: '#10b981', projector: projector2, filmProjector: filmProjector2 };
     let big=screen1, small=screen2; if (area2>area1) { big=screen2; small=screen1; }
     const padding = 62;
     const topPadding = 118;
@@ -387,7 +422,7 @@ function compareScreens() {
     ctx.restore();
 
     function drawLabel(screen, position, textY) {
-        const text = `${screen.name}  |  ${screen.w.toFixed(2)}m × ${screen.h.toFixed(2)}m  |  ${screen.r.toFixed(2)}:1`;
+        const text = `${screen.name}  |  ${screen.w.toFixed(2)}m × ${screen.h.toFixed(2)}m  |  ${screen.r.toFixed(2)}:1  |  ${getProjectorLabel(screen)}`;
         ctx.font = '600 12px Segoe UI, sans-serif';
         const labelWidth = Math.min(ctx.measureText(text).width + 24, canvas.width - 24);
         const labelX = Math.max(12, Math.min(position.x + 10, canvas.width - labelWidth - 12));
@@ -400,7 +435,7 @@ function compareScreens() {
 
     drawLabel(big, bigPosition, 108);
     const smallScreenLabel = document.getElementById('screenTwoLabel');
-    smallScreenLabel.textContent = `${small.name}  |  ${small.w.toFixed(2)}m × ${small.h.toFixed(2)}m  |  ${small.r.toFixed(2)}:1`;
+    smallScreenLabel.textContent = `${small.name}  |  ${small.w.toFixed(2)}m × ${small.h.toFixed(2)}m  |  ${small.r.toFixed(2)}:1  |  ${getProjectorLabel(small)}`;
     smallScreenLabel.style.color = small.color;
 }
 </script>
