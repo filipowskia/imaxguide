@@ -14,6 +14,8 @@
         canvas { border-radius: 8px; max-width: 100%; }
         .canvas-caption { max-width: 100%; margin-top: 4px; color: #10b981; text-align: center; font: 600 12px 'Segoe UI', sans-serif; }
         .page-subtitle { color: #b0b0b0; margin-bottom: 12px; }
+        .action-controls { display: flex; gap: 12px; flex-wrap: wrap; }
+        .action-controls .btn { flex: 1; min-width: 160px; }
         @media (max-width: 900px) {
             .compare-layout { grid-template-columns: 1fr; }
             .canvas-container { min-height: 0; }
@@ -84,8 +86,9 @@
                 </div>
                 </div>
 
-                <div style="margin-top:14px">
+                <div class="action-controls" style="margin-top:14px">
                     <button class="btn" onclick="compareScreens()">Compare Screens</button>
+                    <button class="btn btn-secondary" type="button" onclick="swapScreens()" title="Swap Screen 1 and Screen 2">⇄ Swap screens</button>
                 </div>
             </section>
 
@@ -135,6 +138,8 @@ async function loadAllServerCSVData() {
         } catch (e) { console.warn(e); }
     }
     populateContinents(1); populateContinents(2);
+    setDefaultScreen(1, 'BRUSSELS', 'BELGIUM');
+    setDefaultScreen(2, 'LEONBERG', 'GERMANY');
 }
 
 function parseCSV(text, continent, country) {
@@ -188,6 +193,25 @@ function updateScreens(screenNum) {
     dataset[cont][country].sort((a,b)=>a.name.localeCompare(b.name)).forEach((screen, index)=> screenSelect.options[screenSelect.options.length] = new Option(screen.name, index));
 }
 
+function setDefaultScreen(screenNum, city, country) {
+    const continentSelect = document.getElementById(`continent${screenNum}`);
+    const countrySelect = document.getElementById(`country${screenNum}`);
+    const screenSelect = document.getElementById(`screenSelect${screenNum}`);
+    const continent = 'EUROPE';
+    const screenData = dataset[continent] && dataset[continent][country]
+        ? dataset[continent][country].find(screen => screen.name.toUpperCase().startsWith(`${city} -`))
+        : null;
+
+    if (!screenData) return;
+    continentSelect.value = continent;
+    updateCountries(screenNum);
+    countrySelect.value = country;
+    updateScreens(screenNum);
+    const matchingScreen = Array.from(screenSelect.options).find(option => option.text === screenData.name);
+    screenSelect.value = matchingScreen ? matchingScreen.value : '';
+    loadDimensions(screenNum);
+}
+
 function loadDimensions(screenNum) {
     const cont = document.getElementById(`continent${screenNum}`).value;
     const country = document.getElementById(`country${screenNum}`).value;
@@ -197,6 +221,41 @@ function loadDimensions(screenNum) {
         document.getElementById(`w${screenNum}`).value = screenData.width.toFixed(2);
         document.getElementById(`h${screenNum}`).value = screenData.height.toFixed(2);
     }
+}
+
+function getScreenState(screenNum) {
+    const screenSelect = document.getElementById(`screenSelect${screenNum}`);
+    return {
+        continent: document.getElementById(`continent${screenNum}`).value,
+        country: document.getElementById(`country${screenNum}`).value,
+        screenName: screenSelect.selectedIndex > 0 ? screenSelect.options[screenSelect.selectedIndex].text : '',
+        height: document.getElementById(`h${screenNum}`).value,
+        width: document.getElementById(`w${screenNum}`).value
+    };
+}
+
+function restoreScreenState(screenNum, state) {
+    const continentSelect = document.getElementById(`continent${screenNum}`);
+    const countrySelect = document.getElementById(`country${screenNum}`);
+    const screenSelect = document.getElementById(`screenSelect${screenNum}`);
+
+    continentSelect.value = state.continent;
+    updateCountries(screenNum);
+    countrySelect.value = state.country;
+    updateScreens(screenNum);
+
+    const matchingScreen = Array.from(screenSelect.options).find(option => option.text === state.screenName);
+    screenSelect.value = matchingScreen ? matchingScreen.value : '';
+    document.getElementById(`h${screenNum}`).value = state.height;
+    document.getElementById(`w${screenNum}`).value = state.width;
+}
+
+function swapScreens() {
+    const screenOneState = getScreenState(1);
+    const screenTwoState = getScreenState(2);
+    restoreScreenState(1, screenTwoState);
+    restoreScreenState(2, screenOneState);
+    compareScreens();
 }
 
 function compareScreens() {
@@ -268,7 +327,9 @@ function compareScreens() {
     }
 
     drawLabel(big, bigPosition, 108);
-    document.getElementById('screenTwoLabel').textContent = `${small.name}  |  ${small.w.toFixed(2)}m × ${small.h.toFixed(2)}m  |  ${small.r.toFixed(2)}:1`;
+    const smallScreenLabel = document.getElementById('screenTwoLabel');
+    smallScreenLabel.textContent = `${small.name}  |  ${small.w.toFixed(2)}m × ${small.h.toFixed(2)}m  |  ${small.r.toFixed(2)}:1`;
+    smallScreenLabel.style.color = small.color;
 }
 </script>
 
