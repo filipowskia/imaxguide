@@ -278,7 +278,9 @@ function compareScreens() {
     const padding = 62;
     const topPadding = 118;
     const bottomPadding = 24;
-    const scale = Math.min((canvas.width - padding * 2) / big.w, (canvas.height - topPadding - bottomPadding) / big.h);
+    const personHeight = 1.75;
+    const personSpace = 100;
+    const scale = Math.min((canvas.width - padding * 2 - personSpace) / big.w, (canvas.height - topPadding - bottomPadding) / big.h);
     const bigPW = big.w * scale, bigPH = big.h * scale;
     const smallPW = small.w * scale, smallPH = small.h * scale;
     const baseLeft = (canvas.width - bigPW) / 2;
@@ -304,8 +306,78 @@ function compareScreens() {
         return { x, y };
     }
 
+    function drawPerson() {
+        const personX = baseLeft - 16;
+        const personBottom = baseBottom;
+        const headRadius = Math.max(3, personHeight * scale * 0.07);
+        const headCenterY = personBottom - personHeight * scale + headRadius;
+        const shoulderY = headCenterY + headRadius + personHeight * scale * 0.12;
+        const hipY = personBottom - personHeight * scale * 0.48;
+        const footY = personBottom;
+        const shoulderWidth = personHeight * scale * 0.16;
+        const handY = shoulderY + personHeight * scale * 0.2;
+        const footWidth = personHeight * scale * 0.12;
+
+        const torsoWidth = shoulderWidth * 1.7;
+        const jacketColor = '#d9f5ff';
+        const accentColor = '#4a9bd1';
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.fillStyle = jacketColor;
+        ctx.strokeStyle = jacketColor;
+        ctx.lineWidth = Math.max(2, personHeight * scale * 0.045);
+        ctx.beginPath();
+        ctx.arc(personX, headCenterY, headRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = accentColor;
+        ctx.beginPath();
+        ctx.moveTo(personX - torsoWidth / 2, shoulderY);
+        ctx.lineTo(personX + torsoWidth / 2, shoulderY);
+        ctx.lineTo(personX + torsoWidth * 0.36, hipY);
+        ctx.lineTo(personX - torsoWidth * 0.36, hipY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = jacketColor;
+        ctx.beginPath();
+        ctx.moveTo(personX - torsoWidth / 2, shoulderY + 2);
+        ctx.lineTo(personX - shoulderWidth * 1.3, handY);
+        ctx.moveTo(personX + torsoWidth / 2, shoulderY + 2);
+        ctx.lineTo(personX + shoulderWidth * 1.3, handY);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.lineWidth = Math.max(2, personHeight * scale * 0.06);
+        ctx.beginPath();
+        ctx.moveTo(personX - torsoWidth * 0.18, hipY);
+        ctx.lineTo(personX - footWidth, footY - 2);
+        ctx.moveTo(personX + torsoWidth * 0.18, hipY);
+        ctx.lineTo(personX + footWidth, footY - 2);
+        ctx.stroke();
+
+        ctx.lineWidth = Math.max(2, personHeight * scale * 0.04);
+        ctx.beginPath();
+        ctx.moveTo(personX - footWidth - 3, footY - 1);
+        ctx.lineTo(personX - footWidth + 5, footY - 1);
+        ctx.moveTo(personX + footWidth - 5, footY - 1);
+        ctx.lineTo(personX + footWidth + 3, footY - 1);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = Math.max(1, headRadius * 0.45);
+        ctx.beginPath();
+        ctx.moveTo(personX - headRadius * 0.72, headCenterY);
+        ctx.lineTo(personX + headRadius * 0.72, headCenterY);
+        ctx.stroke();
+        ctx.restore();
+    }
+
     const bigPosition = drawScreen(big, bigPW, bigPH);
     const smallPosition = drawScreen(small, smallPW, smallPH);
+    drawPerson();
 
     ctx.save();
     ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
